@@ -1,0 +1,1947 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mapa Interativo da B3 · Visão do Acionista</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            arena: {
+              bg: '#0B0F19',
+              card: '#111827',
+              elevated: '#182236',
+              border: '#1F2937',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-primary: #0B0F19;
+      --bg-secondary: #111827;
+      --bg-card: rgba(17, 24, 39, 0.78);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --text-main: #F8FAFC;
+      --text-muted: #94A3B8;
+      --grid-color: rgba(255, 255, 255, 0.03);
+    }
+
+    html:not(.dark) {
+      --bg-primary: #F8FAFC;
+      --bg-secondary: #FFFFFF;
+      --bg-card: rgba(255, 255, 255, 0.9);
+      --border-subtle: rgba(15, 23, 42, 0.09);
+      --text-main: #0F172A;
+      --text-muted: #475569;
+      --grid-color: rgba(15, 23, 42, 0.04);
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-main);
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.09), transparent 55%),
+        linear-gradient(to right, var(--grid-color) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-color) 1px, transparent 1px);
+      background-size: 100% 100%, 40px 40px, 40px 40px;
+      transition: background-color 0.35s ease, color 0.35s ease;
+      overflow-x: hidden;
+    }
+
+    .glass-panel {
+      background: var(--bg-card);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-subtle);
+      transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Arena SVG Interactivity */
+    .sector-wedge {
+      cursor: pointer;
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), filter 0.28s ease, opacity 0.28s ease;
+      transform-origin: 400px 400px;
+    }
+
+    .sector-wedge:hover {
+      transform: scale(1.032);
+      filter: brightness(1.16) drop-shadow(0 12px 24px rgba(0, 0, 0, 0.35));
+    }
+
+    .arena-svg:has(.sector-wedge:hover) .sector-wedge:not(:hover) {
+      opacity: 0.62;
+    }
+
+    .seat-card {
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+
+    .seat-card:hover {
+      transform: translateY(-4px);
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .animate-view {
+      animation: fadeSlideUp 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes pulseRing {
+      0%, 100% { transform: scale(1); opacity: 0.55; }
+      50% { transform: scale(1.06); opacity: 0.15; }
+    }
+
+    .pulse-ring {
+      transform-origin: 400px 400px;
+      animation: pulseRing 4s ease-in-out infinite;
+    }
+
+    /* Presentation mode hides chrome for clean screen recording */
+    body.presentation-mode .hide-in-presentation {
+      display: none !important;
+    }
+
+    body.presentation-mode main {
+      padding-top: 1.5rem;
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="sticky top-0 z-40 glass-panel border-b">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand / Title -->
+      <div class="flex items-center gap-3 cursor-pointer" onclick="goToArena()">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 via-blue-600 to-amber-500 p-[1.5px] shadow-lg shadow-blue-500/15">
+          <div class="w-full h-full rounded-[10px] bg-slate-950 flex items-center justify-center">
+            <svg class="w-5 h-5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+              <circle cx="12" cy="12" r="9" />
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 3v5M12 16v5M3 12h5M16 12h5" />
+            </svg>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-display font-bold text-sm sm:text-base tracking-tight">Mapa da B3</span>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
+              Visão do Acionista
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden md:block">Escolha um setor, sente na cadeira e veja o mercado por dentro</p>
+        </div>
+      </div>
+
+      <!-- Search Bar (Hidden in Presentation Mode) -->
+      <div class="relative flex-1 max-w-xs sm:max-w-sm hide-in-presentation">
+        <div class="relative">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="Buscar ticker ou empresa (ex: EMBJ3, Itaú)..."
+            autocomplete="off"
+            class="w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm rounded-xl bg-slate-900/60 dark:bg-slate-900/80 border border-slate-700/60 focus:border-emerald-500 focus:outline-none text-slate-100 placeholder-slate-400 transition"
+          />
+        </div>
+        <!-- Search Dropdown -->
+        <div id="searchResults" class="hidden absolute left-0 right-0 mt-2 rounded-xl glass-panel shadow-2xl overflow-hidden z-50 max-h-72 overflow-y-auto"></div>
+      </div>
+
+      <!-- Action Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- Guided Tour Button -->
+        <button
+          id="tourBtn"
+          onclick="toggleGuidedTour()"
+          class="hide-in-presentation inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 transition cursor-pointer"
+          title="Faz um passeio automático por 3 empresas icônicas"
+        >
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="5 3 19 12 5 21 5 3" />
+          </svg>
+          <span id="tourBtnLabel" class="hidden sm:inline">Tour Guiado</span>
+        </button>
+
+        <!-- Presentation Mode Toggle -->
+        <button
+          id="presentationBtn"
+          onclick="togglePresentationMode()"
+          class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium glass-panel hover:border-slate-500/50 transition cursor-pointer"
+          title="Oculta controles extras para gravação de vídeo"
+        >
+          <svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="3" width="20" height="14" rx="2" />
+            <path d="M8 21h8M12 17v4" />
+          </svg>
+          <span id="presentationLabel" class="hidden md:inline">Modo Apresentação</span>
+        </button>
+
+        <!-- Share / Copy Link -->
+        <button
+          onclick="copyShareLink()"
+          class="hide-in-presentation p-2 rounded-xl glass-panel hover:border-slate-500/50 transition cursor-pointer"
+          title="Copiar link desta visualização"
+        >
+          <svg class="w-4 h-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="18" cy="5" r="3" />
+            <circle cx="6" cy="12" r="3" />
+            <circle cx="18" cy="19" r="3" />
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+          </svg>
+        </button>
+
+        <!-- Dark / Light Theme Toggle -->
+        <button
+          onclick="toggleTheme()"
+          class="hide-in-presentation p-2 rounded-xl glass-panel hover:border-slate-500/50 transition cursor-pointer"
+          title="Alternar tema claro / escuro"
+        >
+          <svg id="sunIcon" class="w-4 h-4 text-amber-400 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="5" />
+            <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
+          </svg>
+          <svg id="moonIcon" class="w-4 h-4 text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- GUIDED TOUR BANNER -->
+  <div id="tourBanner" class="hidden bg-gradient-to-r from-emerald-600/20 via-blue-600/20 to-amber-600/20 border-b border-emerald-500/30 px-4 py-2">
+    <div class="max-w-7xl mx-auto flex items-center justify-between text-xs">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+        <span id="tourStepText" class="font-medium text-emerald-300">Tour Guiado ativo · Passo 1 de 3</span>
+      </div>
+      <button onclick="stopGuidedTour()" class="text-slate-300 hover:text-white underline cursor-pointer">Encerrar tour</button>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT AREA -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- BREADCRUMB & COMPARE BAR -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+      <nav id="breadcrumb" class="flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-400">
+        <button onclick="goToArena()" class="hover:text-emerald-400 transition cursor-pointer flex items-center gap-1.5">
+          <span>Arena B3</span>
+        </button>
+      </nav>
+
+      <!-- Compare Pill (appears when user adds companies to compare) -->
+      <div id="compareBar" class="hidden items-center gap-2 px-3 py-1.5 rounded-full glass-panel border border-amber-500/40 text-xs">
+        <span class="text-amber-400 font-semibold">Comparador:</span>
+        <div id="compareSlots" class="flex items-center gap-1.5"></div>
+        <button id="openCompareBtn" onclick="openCompareModal()" class="ml-1 px-2.5 py-0.5 rounded-full bg-amber-500 text-slate-950 font-bold hover:bg-amber-400 transition cursor-pointer disabled:opacity-40">
+          Confrontar
+        </button>
+        <button onclick="clearCompare()" class="text-slate-400 hover:text-red-400 ml-1 cursor-pointer" title="Limpar comparação">✕</button>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- LEVEL 1: ARENA OVERVIEW (STADIUM SVG)                     -->
+    <!-- ========================================================= -->
+    <section id="viewArena" class="animate-view">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        
+        <!-- Left Intro & Legend -->
+        <div class="lg:col-span-5 space-y-5">
+          <div>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-blue-500/10 text-blue-400 border border-blue-500/20 mb-3">
+              <span>Nível 1 · Planta Geral da Bolsa</span>
+            </div>
+            <h1 class="font-display text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-tight">
+              Onde você quer <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-blue-400 to-amber-400">sentar na B3</span> hoje?
+            </h1>
+            <p class="mt-3 text-sm sm:text-base text-slate-400 leading-relaxed">
+              Assim como num estádio, cada setor da Bolsa oferece um ângulo diferente do jogo. Clique em uma arquibancada da arena para escolher sua cadeira e ver o mercado daquele ponto de vista.
+            </p>
+          </div>
+
+          <!-- Sector Quick Cards List -->
+          <div id="sectorLegendList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5"></div>
+        </div>
+
+        <!-- Right Interactive Stadium SVG -->
+        <div class="lg:col-span-7 relative flex flex-col items-center justify-center">
+          <div class="relative w-full max-w-[620px] aspect-square flex items-center justify-center">
+            <!-- Floating Hover Tooltip -->
+            <div
+              id="arenaTooltip"
+              class="pointer-events-none opacity-0 transition-opacity duration-200 absolute z-30 top-3 left-1/2 -translate-x-1/2 w-[90%] max-w-sm rounded-2xl glass-panel p-4 shadow-2xl border border-white/15"
+            >
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span id="ttTitle" class="font-display font-bold text-sm"></span>
+                <span id="ttWeight" class="font-mono text-xs px-2 py-0.5 rounded-full bg-white/10"></span>
+              </div>
+              <p id="ttDynamic" class="text-xs text-slate-300 leading-relaxed mb-2"></p>
+              <div class="flex items-center justify-between text-[11px] text-slate-400 border-t border-white/10 pt-2">
+                <span id="ttTopStocks"></span>
+                <span class="text-emerald-400 font-semibold">Clique para entrar →</span>
+              </div>
+            </div>
+
+            <!-- Architectural Arena SVG -->
+            <svg id="arenaSvg" class="arena-svg w-full h-full select-none drop-shadow-2xl" viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <radialGradient id="fieldGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#10B981" stop-opacity="0.22" />
+                  <stop offset="65%" stop-color="#0F172A" stop-opacity="0.85" />
+                  <stop offset="100%" stop-color="#0B0F19" stop-opacity="1" />
+                </radialGradient>
+              </defs>
+
+              <!-- Outer Architectural Rings -->
+              <circle cx="400" cy="400" r="376" fill="none" stroke="rgba(148,163,184,0.12)" stroke-width="1.5" stroke-dasharray="6 6" />
+              <circle cx="400" cy="400" r="355" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="1" />
+              <circle cx="400" cy="400" r="165" class="pulse-ring" fill="none" stroke="#10B981" stroke-width="1.5" />
+
+              <!-- Group where JS injects the 6 stadium grandstand wedges -->
+              <g id="arenaWedges"></g>
+
+              <!-- Center "Pregão / Campo" Core -->
+              <circle cx="400" cy="400" r="142" fill="url(#fieldGlow)" stroke="rgba(255,255,255,0.14)" stroke-width="2" />
+              <circle cx="400" cy="400" r="118" fill="none" stroke="rgba(16,185,129,0.25)" stroke-width="1" stroke-dasharray="3 4" />
+
+              <!-- Center B3 Pitch Markings -->
+              <text x="400" y="372" text-anchor="middle" fill="#94A3B8" font-family="JetBrains Mono, monospace" font-size="11" letter-spacing="2.5">PREGÃO · B3</text>
+              <text x="400" y="405" text-anchor="middle" fill="#F8FAFC" font-family="Plus Jakarta Sans, sans-serif" font-weight="800" font-size="26" letter-spacing="-0.5">IBOVESPA</text>
+              <text x="400" y="428" text-anchor="middle" fill="#34D399" font-family="Inter, sans-serif" font-weight="600" font-size="12">6 Setores · 20 Cadeiras</text>
+              <text x="400" y="452" text-anchor="middle" fill="#64748B" font-family="Inter, sans-serif" font-size="11">Selecione uma arquibancada</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- LEVEL 2: SECTOR GRANDSTAND (CHOOSING THE SEAT)            -->
+    <!-- ========================================================= -->
+    <section id="viewSector" class="hidden animate-view space-y-6">
+      <!-- Sector Header Banner -->
+      <div id="sectorHeaderCard" class="rounded-3xl glass-panel p-6 sm:p-8 relative overflow-hidden">
+        <div id="sectorGlowBg" class="absolute -right-20 -top-20 w-72 h-72 rounded-full blur-3xl opacity-25 pointer-events-none"></div>
+        <div class="relative flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="space-y-2 max-w-2xl">
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="goToArena()" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/15 transition cursor-pointer">
+                ← Voltar para a Arena
+              </button>
+              <span id="sectorBadgeWeight" class="font-mono text-xs px-2.5 py-1 rounded-full border"></span>
+            </div>
+            <h2 id="sectorTitle" class="font-display text-2xl sm:text-3xl font-extrabold tracking-tight"></h2>
+            <p id="sectorDescription" class="text-sm sm:text-base text-slate-400 leading-relaxed"></p>
+          </div>
+
+          <!-- Sector Mini Stadium Orientation Map -->
+          <div class="flex items-center gap-4 self-start md:self-center bg-slate-950/50 p-3 rounded-2xl border border-white/10">
+            <svg id="miniRadarSvg" class="w-16 h-16 shrink-0" viewBox="0 0 800 800"></svg>
+            <div class="text-xs space-y-1">
+              <div class="text-slate-400 font-medium">Setor selecionado</div>
+              <div id="sectorMacroHint" class="font-semibold text-slate-200 max-w-[170px]"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Grandstand Seat Selection Grid -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-display font-bold text-base sm:text-lg flex items-center gap-2">
+            <span>Escolha sua cadeira nesta arquibancada</span>
+            <span class="text-xs font-normal text-slate-400">(clique para abrir a visão do campo)</span>
+          </h3>
+        </div>
+
+        <div id="seatsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- LEVEL 3: VIEW FROM THE SEAT ("A VISÃO DO CAMPO")          -->
+    <!-- ========================================================= -->
+    <section id="viewSeat" class="hidden animate-view space-y-6">
+      <!-- Top Seat Header -->
+      <div class="rounded-3xl glass-panel p-6 sm:p-8 relative overflow-hidden">
+        <div id="seatAccentStripe" class="absolute top-0 left-0 right-0 h-1.5"></div>
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="backToSectorBtn" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/15 transition cursor-pointer">
+                ← Voltar para o Setor
+              </button>
+              <button onclick="goToArena()" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium text-slate-400 hover:text-white transition cursor-pointer">
+                Ver Arena Completa
+              </button>
+              <span id="seatProfileBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold"></span>
+            </div>
+
+            <div class="flex flex-wrap items-baseline gap-3 pt-1">
+              <h2 id="seatCompanyName" class="font-display text-2xl sm:text-4xl font-extrabold tracking-tight"></h2>
+              <span id="seatTicker" class="font-mono text-lg sm:text-xl font-bold px-3 py-0.5 rounded-xl bg-white/10 border border-white/15"></span>
+            </div>
+            <p id="seatTagline" class="text-sm sm:text-base text-slate-400 max-w-3xl"></p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              id="seatCompareToggleBtn"
+              onclick="toggleCompareCurrentSeat()"
+              class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold glass-panel hover:border-amber-500/50 transition cursor-pointer flex items-center gap-2"
+            >
+              <span>+ Comparar cadeira</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Grid: Field View Narrative + Visual Gauges -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left 7 Cols: "O que você enxerga daqui" -->
+        <div class="lg:col-span-7 space-y-5">
+          <div class="rounded-3xl glass-panel p-6 sm:p-7 space-y-5">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="text-xs font-mono uppercase tracking-wider text-emerald-400">Ângulo do Acionista</span>
+                <h3 class="font-display text-xl font-bold mt-0.5">O que você enxerga desta cadeira</h3>
+              </div>
+              <span class="text-2xl">🔭</span>
+            </div>
+
+            <div class="space-y-4">
+              <!-- Motor do Resultado -->
+              <div class="p-4 rounded-2xl bg-slate-900/45 border border-white/10 space-y-1.5">
+                <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-400">
+                  <span>⚙️ O Motor do Resultado</span>
+                </div>
+                <p id="seatEngine" class="text-sm text-slate-200 leading-relaxed"></p>
+              </div>
+
+              <!-- Vento a Favor -->
+              <div class="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 space-y-1.5">
+                <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-400">
+                  <span>🌬️ O Vento a Favor</span>
+                </div>
+                <p id="seatTailwind" class="text-sm text-slate-200 leading-relaxed"></p>
+              </div>
+
+              <!-- Risco no Radar -->
+              <div class="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/25 space-y-1.5">
+                <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-rose-400">
+                  <span>⚠️ O Risco no Radar</span>
+                </div>
+                <p id="seatRisk" class="text-sm text-slate-200 leading-relaxed"></p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive Macro Sensitivity Simulator -->
+          <div class="rounded-3xl glass-panel p-6 sm:p-7 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="text-xs font-mono uppercase tracking-wider text-amber-400">Simulador de Cenário</span>
+                <h3 class="font-display text-lg sm:text-xl font-bold mt-0.5">Como esta cadeira reage ao clima macro?</h3>
+              </div>
+              <span class="text-xs text-slate-400">Clique nos cenários para testar</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- Selic Toggle -->
+              <div class="p-4 rounded-2xl bg-slate-900/45 border border-white/10 space-y-2.5">
+                <div class="text-xs font-semibold text-slate-400">Taxa Selic (Juros no Brasil)</div>
+                <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-950/70">
+                  <button id="selicHighBtn" onclick="setMacroScenario('selic', 'high')" class="py-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer">
+                    Selic Alta
+                  </button>
+                  <button id="selicLowBtn" onclick="setMacroScenario('selic', 'low')" class="py-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer">
+                    Corte de Juros
+                  </button>
+                </div>
+              </div>
+
+              <!-- Dollar Toggle -->
+              <div class="p-4 rounded-2xl bg-slate-900/45 border border-white/10 space-y-2.5">
+                <div class="text-xs font-semibold text-slate-400">Câmbio (Dólar frente ao Real)</div>
+                <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-950/70">
+                  <button id="usdHighBtn" onclick="setMacroScenario('usd', 'high')" class="py-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer">
+                    Dólar Forte
+                  </button>
+                  <button id="usdLowBtn" onclick="setMacroScenario('usd', 'low')" class="py-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer">
+                    Dólar Comportado
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Reaction Feedback Box -->
+            <div id="macroReactionBox" class="p-4 rounded-2xl border transition-all duration-300 flex items-start gap-3">
+              <div id="macroReactionIcon" class="text-xl mt-0.5">📊</div>
+              <div class="space-y-1">
+                <div id="macroReactionTitle" class="text-sm font-bold"></div>
+                <p id="macroReactionText" class="text-xs sm:text-sm text-slate-300 leading-relaxed"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 5 Cols: Visual Thermometers + Trajectory Chart -->
+        <div class="lg:col-span-5 space-y-5">
+          <!-- 4 Visual Indicators -->
+          <div class="rounded-3xl glass-panel p-6 sm:p-7 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="text-xs font-mono uppercase tracking-wider text-blue-400">Painel da Cadeira · Nov/2026</span>
+                <h3 class="font-display text-lg sm:text-xl font-bold mt-0.5">Termômetros Visuais</h3>
+              </div>
+              <span class="text-[11px] text-slate-400">Passe o mouse p/ ler</span>
+            </div>
+
+            <div id="gaugesContainer" class="space-y-3.5"></div>
+          </div>
+
+          <!-- Stylized Volatility & Trajectory Card -->
+          <div class="rounded-3xl glass-panel p-6 sm:p-7 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="text-xs font-mono uppercase tracking-wider text-purple-400">Ritmo do Papel</span>
+                <h3 class="font-display text-lg font-bold mt-0.5">Trajetória & Volatilidade (12m)</h3>
+              </div>
+              <span id="seatPerfBadge" class="font-mono text-xs font-bold px-2.5 py-1 rounded-full"></span>
+            </div>
+
+            <!-- Custom SVG Sparkline / Trajectory -->
+            <div class="relative rounded-2xl bg-slate-950/55 border border-white/10 p-4">
+              <svg id="trajectorySvg" class="w-full h-36 overflow-visible" viewBox="0 0 360 120"></svg>
+              <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-2">
+                <span>Nov/2025</span>
+                <span>Mai/2026</span>
+                <span>Nov/2026</span>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between text-xs text-slate-400 pt-1">
+              <span>Perfil de oscilação:</span>
+              <span id="seatVolatilityLabel" class="font-semibold text-slate-200"></span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="hide-in-presentation border-t border-white/10 py-6 px-4 sm:px-6 mt-12">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
+      <div>
+        <span class="font-semibold text-slate-300">Mapa Interativo da B3 · Visão do Acionista</span> — Referência educacional com dados consolidados de Nov/2026.
+      </div>
+      <div>
+        Conteúdo informativo · Não constitui recomendação de compra ou venda de ativos.
+      </div>
+    </div>
+  </footer>
+
+  <!-- COMPARE MODAL -->
+  <div id="compareModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl border border-white/15 animate-view">
+      <div class="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+        <div>
+          <span class="text-xs font-mono uppercase tracking-wider text-amber-400">Comparativo Lado a Lado</span>
+          <h3 class="font-display text-xl sm:text-2xl font-bold">Confronto de Cadeiras</h3>
+        </div>
+        <button onclick="closeCompareModal()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm cursor-pointer">✕</button>
+      </div>
+      <div id="compareModalContent"></div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-300 px-4 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs shadow-xl">
+    Link copiado para a área de transferência!
+  </div>
+
+  <script>
+    // =========================================================================
+    // DATASET: 6 B3 SECTORS & 20 LISTED COMPANIES (NOV/2026 CONTEXT)
+    // =========================================================================
+    const SECTORS = [
+      {
+        id: 'bancos',
+        name: 'Bancos & Financeiro',
+        shortName: 'Bancos',
+        color: '#3B82F6', // Sapphire Blue
+        accentLight: '#60A5FA',
+        weight: '~23% do Ibovespa',
+        count: 4,
+        dynamic: 'Sensível à taxa Selic, inadimplência e ritmo de concessão de crédito.',
+        macroHint: 'Juros altos ajudam spread, mas exigem controle rigoroso de inadimplência.',
+        description: 'A arquibancada mais tradicional da Bolsa brasileira. Bancos e plataformas financeiras têm alta liquidez, forte geração de lucro e costumam ser o termômetro imediato do apetite por risco no Brasil.'
+      },
+      {
+        id: 'commodities',
+        name: 'Commodities & Materiais',
+        shortName: 'Commodities',
+        color: '#F59E0B', // Gold / Amber
+        accentLight: '#FBBF24',
+        weight: '~31% do Ibovespa',
+        count: 4,
+        dynamic: 'Movida pelo dólar, atividade industrial da China e preços globais de minério, petróleo e celulose.',
+        macroHint: 'Receita dolarizada protege contra ruídos locais, mas oscila com o ciclo global.',
+        description: 'Os pesos-pesados exportadores da B3. Quem senta aqui olha menos para o consumo interno do Brasil e mais para o preço do barril de petróleo, do minério de ferro, do aço e da celulose no mercado internacional.'
+      },
+      {
+        id: 'energia',
+        name: 'Energia & Utilities',
+        shortName: 'Energia & Saneamento',
+        color: '#10B981', // Emerald
+        accentLight: '#34D399',
+        weight: '~14% do Ibovespa',
+        count: 4,
+        dynamic: 'Receitas previsíveis corrigidas pela inflação, foco em dividendos e sensibilidade à curva de juros longos.',
+        macroHint: 'Funciona quase como "renda fixa turbinada" quando os juros futuros cedem.',
+        description: 'Geradoras, transmissoras de energia e saneamento básico. É o setor preferido de quem busca previsibilidade de caixa, contratos de longo prazo e dividendos recorrentes.'
+      },
+      {
+        id: 'industria',
+        name: 'Indústria & Bens de Capital',
+        shortName: 'Indústria',
+        color: '#06B6D4', // Cyan
+        accentLight: '#22D3EE',
+        weight: '~11% do Ibovespa',
+        count: 3,
+        dynamic: 'Carteira global de pedidos, inovação tecnológica, logística e câmbio competitivo.',
+        macroHint: 'Multinacionais brasileiras com forte receita externa e execução operacional de ponta.',
+        description: 'O setor que mostra a engenharia e a logística brasileiras competindo na primeira prateleira global — de jatos comerciais e defesa a motores elétricos e ferrovias.'
+      },
+      {
+        id: 'consumo',
+        name: 'Consumo & Varejo',
+        shortName: 'Consumo & Varejo',
+        color: '#F97316', // Coral / Terracotta
+        accentLight: '#FB923C',
+        weight: '~12% do Ibovespa',
+        count: 3,
+        dynamic: 'Altamente sensível ao custo do crédito, renda disponível das famílias e competição digital.',
+        macroHint: 'É o setor que mais acelera quando o mercado enxerga queda sustentável da Selic.',
+        description: 'A arquibancada de maior adrenalina da B3. Reage na hora às expectativas de juros, inflação de alimentos e poder de compra do consumidor brasileiro.'
+      },
+      {
+        id: 'saude_tech',
+        name: 'Saúde & Tecnologia',
+        shortName: 'Saúde & Tech',
+        color: '#8B5CF6', // Violet
+        accentLight: '#A78BFA',
+        weight: '~9% do Ibovespa',
+        count: 2,
+        dynamic: 'Digitalização de empresas, eficiência hospitalar, ticket médio e custo de capital.',
+        macroHint: 'Teses de crescimento estrutural e receita recorrente no longo prazo.',
+        description: 'Empresas ligadas à modernização da economia: software de gestão empresarial com receita recorrente e grandes redes hospitalares.'
+      }
+    ];
+
+    const COMPANIES = [
+      // BANCOS & FINANCEIRO
+      {
+        id: 'itub4',
+        ticker: 'ITUB4',
+        name: 'Itaú Unibanco',
+        sectorId: 'bancos',
+        profile: 'Consistência & ROE Alto',
+        volatility: 'Baixa / Moderada',
+        perf12m: '+21,4%',
+        tagline: 'O maior banco privado da América Latina, referência em rentabilidade e disciplina de crédito.',
+        engine: 'Ganha dinheiro emprestando recursos com margem financeira sólida (spread), administrando fortunas e liderando cartões e serviços bancários de alta renda.',
+        tailwind: 'Transformação digital concluída com eficiência recorde e carteira de crédito focada em clientes de menor risco.',
+        risk: 'Desaceleração econômica forte que reduza o apetite por novos empréstimos ou aumento de impostos sobre o setor bancário.',
+        metrics: {
+          pl: { label: 'P/L (Preço/Lucro)', value: '9,9x', pct: 48, hint: 'Quantos anos de lucro atual pagam o valor da ação.' },
+          second: { label: 'P/VP (Preço/Patrimônio)', value: '2,05x', pct: 74, hint: 'Negocia com prêmio sobre o patrimônio pela rentabilidade superior.' },
+          roe: { label: 'ROE (Rentabilidade)', value: '20,8%', pct: 86, hint: 'Retorno gerado sobre o patrimônio líquido dos acionistas.' },
+          dy: { label: 'Dividend Yield (12m)', value: '6,8%', pct: 64, hint: 'Proventos pagos nos últimos 12 meses em relação ao preço.' }
+        },
+        macro: {
+          selicHigh: 'Positivo/Neutro: ganha mais na remuneração do caixa e títulos públicos, mantendo inadimplência sob controle.',
+          selicLow: 'Positivo: destrava crescimento da carteira de crédito com menor risco de calote.',
+          usdHigh: 'Neutro: operação majoritariamente doméstica, com impacto limitado no balanço.',
+          usdLow: 'Positivo: ajuda a controlar a inflação e melhora o ambiente de crédito local.'
+        },
+        sparkline: [32, 34, 33, 35, 37, 36, 38, 40, 39, 41, 42, 44]
+      },
+      {
+        id: 'bbas3',
+        ticker: 'BBAS3',
+        name: 'Banco do Brasil',
+        sectorId: 'bancos',
+        profile: 'Desconto & Agro',
+        volatility: 'Moderada / Alta',
+        perf12m: '-8,2%',
+        tagline: 'Gigante bicentenário com liderança absoluta no crédito ao agronegócio brasileiro.',
+        engine: 'Combina crédito rural em larga escala, consignado para servidores públicos e gestão de recursos com capilaridade nacional.',
+        tailwind: 'Valuation extremamente descontado em relação ao patrimônio e capacidade histórica de gerar caixa quando o ciclo do agro normaliza.',
+        risk: 'Pressão de inadimplência na carteira do agronegócio após safras desafiadoras e percepção de risco político na gestão.',
+        metrics: {
+          pl: { label: 'P/L (Preço/Lucro)', value: '8,8x', pct: 42, hint: 'Múltiplo comprimido pela queda recente do lucro no agro.' },
+          second: { label: 'P/VP (Preço/Patrimônio)', value: '0,52x', pct: 26, hint: 'Negocia quase pela metade do valor patrimonial contábil.' },
+          roe: { label: 'ROE (Rentabilidade)', value: '5,9%', pct: 30, hint: 'Temporariamente pressionado por provisões de crédito rural.' },
+          dy: { label: 'Dividend Yield (12m)', value: '7,4%', pct: 70, hint: 'Histórico forte de distribuição, ajustado ao lucro atual.' }
+        },
+        macro: {
+          selicHigh: 'Misto: remunera o caixa, mas encarece o crédito para produtores rurais endividados.',
+          selicLow: 'Muito Positivo: alivia o custo financeiro do produtor rural e reduz provisões.',
+          usdHigh: 'Positivo indireto: melhora a receita em reais dos exportadores agrícolas clientes do banco.',
+          usdLow: 'Neutro: impacto pequeno direto, acompanha mais o clima e preços de grãos.'
+        },
+        sparkline: [52, 54, 53, 50, 48, 49, 45, 43, 44, 41, 40, 42]
+      },
+      {
+        id: 'bbdc4',
+        ticker: 'BBDC4',
+        name: 'Bradesco',
+        sectorId: 'bancos',
+        profile: 'Turnaround em Curso',
+        volatility: 'Moderada',
+        perf12m: '+16,5%',
+        tagline: 'Um dos maiores bancos do país em pleno processo de reestruturação operacional e recuperação de margens.',
+        engine: 'Banco de varejo, empresas e uma das maiores seguradoras da América Latina (Bradesco Seguros), que sustenta boa parte do lucro.',
+        tailwind: 'Melhora sequencial trimestre após trimestre na qualidade do crédito e ganho de eficiência com reestruturação de agências.',
+        risk: 'Recuperação de rentabilidade mais lenta do que o esperado diante da concorrência acirrada no varejo bancário.',
+        metrics: {
+          pl: { label: 'P/L (Preço/Lucro)', value: '6,5x', pct: 34, hint: 'Precifica cautela enquanto o lucro volta ao patamar histórico.' },
+          second: { label: 'P/VP (Preço/Patrimônio)', value: '0,87x', pct: 44, hint: 'Ainda abaixo de 1x o valor patrimonial.' },
+          roe: { label: 'ROE (Rentabilidade)', value: '13,4%', pct: 58, hint: 'Em trajetória gradual de recuperação ao longo de 2026.' },
+          dy: { label: 'Dividend Yield (12m)', value: '6,2%', pct: 60, hint: 'Pagamentos mensais e complementares recorrentes.' }
+        },
+        macro: {
+          selicHigh: 'Neutro/Pressão: dificulta a retomada mais rápida do crédito para pequenas empresas e pessoas físicas.',
+          selicLow: 'Muito Positivo: acelera o ciclo de recuperação de margens no varejo bancário.',
+          usdHigh: 'Neutro: operação quase totalmente concentrada no Brasil.',
+          usdLow: 'Positivo: favorece o ambiente doméstico de consumo e crédito.'
+        },
+        sparkline: [28, 27, 29, 30, 31, 30, 33, 34, 35, 34, 36, 38]
+      },
+      {
+        id: 'bpac11',
+        ticker: 'BPAC11',
+        name: 'BTG Pactual',
+        sectorId: 'bancos',
+        profile: 'Banco de Investimentos',
+        volatility: 'Moderada / Alta',
+        perf12m: '+28,9%',
+        tagline: 'O maior banco de investimentos da América Latina, com forte expansão em gestão de patrimônio.',
+        engine: 'Atua em assessoria de fusões e aquisições, mercado de capitais, crédito corporativo, mesa institucional e plataforma digital de investimentos.',
+        tailwind: 'Captação contínua de recursos em Wealth Management e diversificação de receitas mesmo com bolsa volátil.',
+        risk: 'Dependência do volume de operações no mercado de capitais (IPOs, emissões de dívida) e sensibilidade ao humor dos investidores.',
+        metrics: {
+          pl: { label: 'P/L (Preço/Lucro)', value: '12,4x', pct: 58, hint: 'Múltiplo superior aos bancões pelo perfil de crescimento.' },
+          second: { label: 'P/VP (Preço/Patrimônio)', value: '2,45x', pct: 82, hint: 'Reflete ROE elevado e modelo leve em ativos físicos.' },
+          roe: { label: 'ROE (Rentabilidade)', value: '22,5%', pct: 90, hint: 'Uma das maiores rentabilidades do sistema financeiro.' },
+          dy: { label: 'Dividend Yield (12m)', value: '3,4%', pct: 35, hint: 'Reinveste maior parcela do lucro para crescer.' }
+        },
+        macro: {
+          selicHigh: 'Neutro: ganha na renda fixa e crédito corporativo, mas segura emissões de ações.',
+          selicLow: 'Muito Positivo: reabre janela de IPOs, M&As e migração de recursos para fundos.',
+          usdHigh: 'Positivo: possui operação relevante na América Latina e receitas dolarizadas.',
+          usdLow: 'Positivo: atrai fluxo estrangeiro para o mercado de capitais local.'
+        },
+        sparkline: [40, 42, 41, 45, 47, 46, 50, 52, 51, 55, 57, 60]
+      },
+
+      // COMMODITIES
+      {
+        id: 'vale3',
+        ticker: 'VALE3',
+        name: 'Vale',
+        sectorId: 'commodities',
+        profile: 'Gigante Exportadora',
+        volatility: 'Alta',
+        perf12m: '+9,4%',
+        tagline: 'Uma das maiores mineradoras do mundo, referência global em minério de ferro de alta qualidade e cobre.',
+        engine: 'Extrai e exporta minério de ferro, níquel e cobre para siderúrgicas e indústrias globais, com forte geração de caixa em dólar.',
+        tailwind: 'Baixo custo de produção, demanda estrutural por cobre na transição energética e distribuição robusta de dividendos e recompras.',
+        risk: 'Desaceleração da construção civil na China derrubando o preço da tonelada de minério de ferro.',
+        metrics: {
+          pl: { label: 'P/L (Preço/Lucro)', value: '6,8x', pct: 35, hint: 'Múltiplo baixo típico de empresas cíclicas de commodities.' },
+          second: { label: 'EV/EBITDA', value: '4,3x', pct: 32, hint: 'Forte geração de caixa operacional frente ao valor da firma.' },
+          roe: { label: 'ROE (Rentabilidade)', value: '19,2%', pct: 80, hint: 'Alta eficiência operacional mesmo com minério acomodado.' },
+          dy: { label: 'Dividend Yield (12m)', value: '8,9%', pct: 84, hint: 'Uma das maiores pagadoras de proventos do Ibovespa.' }
+        },
+        macro: {
+          selicHigh: 'Neutro: dívida majoritariamente em dólar e receita 100% dolarizada.',
+          selicLow: 'Neutro: depende muito mais dos juros dos EUA e estímulos na China.',
+          usdHigh: 'Muito Positivo: receita em dólar sobe em reais enquanto parte dos custos é em real.',
+          usdLow: 'Pressão: reduz a conversão das receitas de exportação para o real.'
+        },
+        sparkline: [58, 55, 57, 54, 56, 60, 58, 61, 59, 62, 61, 64]
+      },
+      {
+        id: 'petr4',
+        ticker: 'PETR4',
+        name: 'Petrobras',
+        sectorId: 'commodities',
+        profile: 'Caixa & Dividendos',
+        volatility: 'Alta',
+        perf12m: '+14,1%',
+        tagline: 'Líder mundial em exploração de petróleo em águas ultraprofundas com o pré-sal como grande diferencial.',
+        engine: 'Extrai petróleo no pré-sal a custo muito baixo, refina combustíveis no Brasil e exporta óleo bruto para o mercado global.',
+        tailwind: 'Produtividade elevada dos campos do pré-sal gerando fluxo de caixa bilionário e dividendos expressivos.',
+        risk: 'Queda forte do barril de petróleo Brent no mercado internacional ou interferências na política de preços e investimentos.',
+        metrics: {
+          pl: { label: 'P/L (Preço/Lucro)', value: '5,4x', pct: 28, hint: 'Negocia a múltiplos descontados frente às petroleiras globais.' },
+          second: { label: 'EV/EBITDA', value: '3,6x', pct: 25, hint: 'Geração de caixa operacional muito forte.' },
+          roe: { label: 'ROE (Rentabilidade)', value: '24,1%', pct: 92, hint: 'Alta rentabilidade impulsionada pela eficiência do pré-sal.' },
+          dy: { label: 'Dividend Yield (12m)', value: '13,2%', pct: 95, hint: 'Destaque absoluto em distribuição de dividendos.' }
+        },
+        macro: {
+          selicHigh: 'Neutro: geração de caixa dolarizada blinda a empresa dos juros locais.',
+          selicLow: 'Neutro: preço do Brent e câmbio mandam muito mais na ação.',
+          usdHigh: 'Positivo: petróleo é cotado em dólar, elevando a receita em reais.',
+          usdLow: 'Pressão: reduz a margem em reais caso o Brent não suba junto.'
+        },
+        sparkline: [44, 46, 43, 47, 49, 46, 48, 51, 49, 50, 52, 51]
+      },
+      {
+        id: 'suzb3',
+        ticker: 'SUZB3',
+        name: 'Suzano',
+        sectorId: 'commodities',
+        profile: 'Proteção Cambial',
+        volatility: 'Moderada / Alta',
+        perf12m: '+18,7%',
+        tagline: 'Maior produtora mundial de celulose de eucalipto, referência em eficiência florestal.',
+        engine: 'Planta florestas renováveis de ciclo curto no Brasil e exporta celulose para fabricantes de papel, embalagens e higiene no mundo todo.',
+        tailwind: 'Entrada em operação de novas plantas de baixíssimo custo e vantagem competitiva climática única do Brasil.',
+        risk: 'Ciclos de baixa no preço internacional da celulose ou forte valorização do real frente ao dólar.',
+        metrics: {
+          pl: { label: 'P/L (Preço/Lucro)', value: '11,2x', pct: 52, hint: 'Lucro líquido oscila bastante com marcação cambial da dívida.' },
+          second: { label: 'EV/EBITDA', value: '6,4x', pct: 46, hint: 'Indicador principal para acompanhar a geração de caixa.' },
+          roe: { label: 'ROE (Rentabilidade)', value: '15,8%', pct: 68, hint: 'Sólido retorno ao longo do ciclo da celulose.' },
+          dy: { label: 'Dividend Yield (12m)', value: '2,9%', pct: 28, hint: 'Prioriza desalavancagem e expansão industrial.' }
+        },
+        macro: {
+          selicHigh: 'Neutro: capta recursos no exterior a taxas em dólar.',
+          selicLow: 'Neutro: dinâmica global de papel e embalagem pesa muito mais.',
+          usdHigh: 'Muito Positivo: funciona como hedge cambial clássico na carteira.',
+          usdLow: 'Negativo: comprime diretamente as margens de exportação.'
+        },
+        sparkline: [48, 50, 52, 51, 54, 56, 55, 58, 57, 59, 61, 60]
+      },
+      {
+        id: 'ggbr4',
+        ticker: 'GGBR4',
+        name: 'Gerdau',
+        sectorId: 'commodities',
+        profile: 'Brasil + América do Norte',
+        volatility: 'Moderada / Alta',
+        perf12m: '+11,3%',
+        tagline: 'Maior produtora brasileira de aço e uma das principais fornecedoras de aços longos na América do Norte.',
+        engine: 'Produz aço principalmente a partir da reciclagem de sucata metálica, abastecendo construção civil, indústria e infraestrutura no Brasil e nos EUA.',
+        tailwind: 'Operação nos Estados Unidos garante geração de caixa em dólar e proteção contra importação de aço asiático no Brasil.',
+        risk: 'Excesso de oferta global de aço chinês pressionando margens na operação sul-americana.',
+        metrics: {
+          pl: { label: 'P/L (Preço/Lucro)', value: '7,9x', pct: 40, hint: 'Negocia a múltiplos conservadores com balanço enxuto.' },
+          second: { label: 'EV/EBITDA', value: '4,5x', pct: 34, hint: 'Baixo endividamento e boa geração de caixa livre.' },
+          roe: { label: 'ROE (Rentabilidade)', value: '12,6%', pct: 55, hint: 'Sustentado pela operação norte-americana.' },
+          dy: { label: 'Dividend Yield (12m)', value: '5,6%', pct: 54, hint: 'Distribui dividendos regulares e faz recompras.' }
+        },
+        macro: {
+          selicHigh: 'Pressão no Brasil: desestimula lançamentos imobiliários e obras locais.',
+          selicLow: 'Positivo: aquece a construção civil doméstica e demanda por vergalhões.',
+          usdHigh: 'Positivo: amplia o peso dos resultados vindos dos EUA em reais.',
+          usdLow: 'Neutro/Leve pressão: reduz o ganho na conversão dos resultados externos.'
+        },
+        sparkline: [36, 35, 37, 38, 36, 39, 40, 39, 41, 42, 41, 43]
+      },
+
+      // ENERGIA & UTILITIES
+      {
+        id: 'elet3',
+        ticker: 'ELET3',
+        name: 'Eletrobras',
+        sectorId: 'energia',
+        profile: 'Geração & Eficiência',
+        volatility: 'Moderada',
+        perf12m: '+19,8%',
+        tagline: 'Maior empresa de energia elétrica da América Latina, com matriz quase 100% limpa e renovável.',
+        engine: 'Opera grandes usinas hidrelétricas e linhas de transmissão por todo o país, vendendo energia no mercado regulado e livre.',
+        tailwind: 'Corte de custos operacionais pós-privatização, venda de ativos não essenciais e melhora nos preços de energia de longo prazo.',
+        risk: 'Excesso de chuvas ou excesso de oferta solar/eólica derrubando os preços de energia no mercado livre.',
+        metrics: {
+          pl: { label: 'P/L (Preço/Lucro)', value: '11,8x', pct: 55, hint: 'Reflete captura gradual de eficiência operacional.' },
+          second: { label: 'EV/EBITDA', value: '7,2x', pct: 52, hint: 'Compatível com grandes utilities em transformação.' },
+          roe: { label: 'ROE (Rentabilidade)', value: '10,4%', pct: 48, hint: 'Em expansão conforme contingências são equacionadas.' },
+          dy: { label: 'Dividend Yield (12m)', value: '4,1%', pct: 40, hint: 'Tendência de crescimento gradual nos proventos.' }
+        },
+        macro: {
+          selicHigh: 'Pressão: utilities são comparadas aos títulos públicos indexados à inflação.',
+          selicLow: 'Muito Positivo: reduz custo da dívida e atrai fluxo para pagadoras de caixa.',
+          usdHigh: 'Neutro: receitas e custos praticamente todos em reais.',
+          usdLow: 'Neutro: pouca exposição cambial direta.'
+        },
+        sparkline: [38, 39, 41, 40, 42, 44, 43, 45, 47, 46, 48, 50]
+      },
+      {
+        id: 'sbsp3',
+        ticker: 'SBSP3',
+        name: 'Sabesp',
+        sectorId: 'energia',
+        profile: 'Saneamento & Crescimento',
+        volatility: 'Baixa / Moderada',
+        perf12m: '+26,4%',
+        tagline: 'Maior empresa de saneamento do Brasil, atendendo dezenas de milhões de pessoas em São Paulo.',
+        engine: 'Fornece água tratada e coleta/tratamento de esgoto com tarifas reguladas e contratos de concessão de longo prazo.',
+        tailwind: 'Ganhos de eficiência pós-desestatização, universalização do atendimento até 2029 e expansão de margem EBITDA.',
+        risk: 'Riscos regulatórios nas revisões tarifárias ou atrasos no cronograma bilionário de investimentos.',
+        metrics: {
+          pl: { label: 'P/L (Preço/Lucro)', value: '13,1x', pct: 60, hint: 'Mercado paga prêmio pela previsibilidade e ganho de margem.' },
+          second: { label: 'EV/EBITDA', value: '8,1x', pct: 58, hint: 'Alinhado ao potencial de expansão operacional.' },
+          roe: { label: 'ROE (Rentabilidade)', value: '14,8%', pct: 65, hint: 'Melhora consistente com redução de perdas e custos.' },
+          dy: { label: 'Dividend Yield (12m)', value: '3,2%', pct: 32, hint: 'Foco atual em investimentos de universalização.' }
+        },
+        macro: {
+          selicHigh: 'Leve Pressão: exige captação de dívida para financiar o plano de obras.',
+          selicLow: 'Muito Positivo: barateia o financiamento dos investimentos e valoriza o fluxo futuro.',
+          usdHigh: 'Neutro: receitas 100% domésticas corrigidas pela inflação.',
+          usdLow: 'Neutro: sem impacto operacional relevante.'
+        },
+        sparkline: [42, 44, 45, 47, 48, 50, 51, 53, 52, 55, 57, 59]
+      },
+      {
+        id: 'eqtl3',
+        ticker: 'EQTL3',
+        name: 'Equatorial',
+        sectorId: 'energia',
+        profile: 'Execução & Crescimento',
+        volatility: 'Baixa / Moderada',
+        perf12m: '+15,2%',
+        tagline: 'Referência nacional em adquirir distribuidoras de energia problemáticas e transformá-las em máquinas de eficiência.',
+        engine: 'Distribui energia elétrica em diversos estados brasileiros e atua também em transmissão, saneamento e renováveis.',
+        tailwind: 'Histórico impecável de alocação de capital e turnaround operacional em concessões adquiridas.',
+        risk: 'Alavancagem financeira elevada após ciclos intensos de aquisições, tornando o lucro sensível aos juros.',
+        metrics: {
+          pl: { label: 'P/L (Preço/Lucro)', value: '12,6x', pct: 58, hint: 'Prêmio pela qualidade da gestão e histórico de entrega.' },
+          second: { label: 'EV/EBITDA', value: '7,6x', pct: 54, hint: 'Geração de caixa sólida em ativos regulados.' },
+          roe: { label: 'ROE (Rentabilidade)', value: '15,1%', pct: 66, hint: 'Consistente mesmo em cenários de juros altos.' },
+          dy: { label: 'Dividend Yield (12m)', value: '2,8%', pct: 28, hint: 'Reinveste lucros para crescer e reduzir dívida.' }
+        },
+        macro: {
+          selicHigh: 'Pressão no lucro: despesa financeira maior pesa na última linha do balanço.',
+          selicLow: 'Muito Positivo: cada corte de 1% na Selic vai direto para o lucro líquido.',
+          usdHigh: 'Neutro: receitas reguladas em reais.',
+          usdLow: 'Neutro: sem exposição relevante.'
+        },
+        sparkline: [34, 35, 36, 35, 37, 38, 39, 38, 40, 41, 40, 42]
+      },
+      {
+        id: 'egie3',
+        ticker: 'EGIE3',
+        name: 'Engie Brasil',
+        sectorId: 'energia',
+        profile: 'Dividendos & Previsibilidade',
+        volatility: 'Baixa',
+        perf12m: '+12,0%',
+        tagline: 'Uma das empresas mais queridas pelos investidores de longo prazo pela regularidade de dividendos.',
+        engine: 'Gera energia limpa (hidrelétrica, eólica e solar) e opera linhas de transmissão de energia e gasodutos.',
+        tailwind: 'Contratos de venda de energia já travados para os próximos anos, garantindo previsibilidade rara de caixa.',
+        risk: 'Restrições de escoamento de energia renovável no Nordeste (curtailment) e preços de energia mais baixos na renovação de contratos.',
+        metrics: {
+          pl: { label: 'P/L (Preço/Lucro)', value: '10,4x', pct: 50, hint: 'Múltiplo equilibrado para uma geradora defensiva.' },
+          second: { label: 'EV/EBITDA', value: '7,4x', pct: 53, hint: 'Caixa altamente previsível.' },
+          roe: { label: 'ROE (Rentabilidade)', value: '21,9%', pct: 88, hint: 'Excelente retorno sobre o capital investido.' },
+          dy: { label: 'Dividend Yield (12m)', value: '7,6%', pct: 74, hint: 'Histórico consistente de distribuição de lucros.' }
+        },
+        macro: {
+          selicHigh: 'Leve Pressão: disputa atenção com títulos Tesouro IPCA+.',
+          selicLow: 'Positivo: valoriza ações pagadoras de dividendos previsíveis.',
+          usdHigh: 'Neutro: operação focada no mercado elétrico brasileiro.',
+          usdLow: 'Neutro: impacto mínimo.'
+        },
+        sparkline: [40, 41, 40, 42, 42, 43, 44, 43, 45, 45, 46, 47]
+      },
+
+      // INDÚSTRIA & BENS DE CAPITAL
+      {
+        id: 'embj3',
+        ticker: 'EMBJ3',
+        name: 'Embraer',
+        sectorId: 'industria',
+        profile: 'Exportadora & Backlog Recorde',
+        volatility: 'Moderada / Alta',
+        perf12m: '+42,5%',
+        tagline: 'Terceira maior fabricante de jatos comerciais do mundo e líder global na aviação regional.',
+        engine: 'Projeta, fabrica e vende jatos comerciais (família E2), jatos executivos, aeronaves de defesa (KC-390) e serviços de manutenção.',
+        tailwind: 'Carteira de pedidos firmes (backlog) em recorde histórico acima de US$ 35 bilhões — quase 3x seu valor de mercado — e caixa líquido positivo.',
+        risk: 'Gargalos na cadeia global de fornecedores aeronáuticos atrasando o ritmo de entrega das aeronaves.',
+        metrics: {
+          pl: { label: 'P/L (Preço/Lucro)', value: '36,0x', pct: 88, hint: 'Parece alto isolado, mas reflete crescimento acelerado de entregas.' },
+          second: { label: 'EV/EBITDA', value: '12,1x', pct: 56, hint: 'Bem mais moderado graças ao caixa líquido e geração operacional.' },
+          roe: { label: 'ROE (Rentabilidade)', value: '14,2%', pct: 62, hint: 'Em forte expansão conforme as entregas ganham escala.' },
+          dy: { label: 'Dividend Yield (12m)', value: '1,1%', pct: 15, hint: 'Retém caixa para inovação, P&D e entregas.' }
+        },
+        macro: {
+          selicHigh: 'Neutro: balanço dolarizado e mais dinheiro em caixa do que dívida.',
+          selicLow: 'Neutro: depende da demanda global de companhias aéreas.',
+          usdHigh: 'Muito Positivo: quase 90% da receita vem em dólar, com parte da engenharia no Brasil.',
+          usdLow: 'Pressão: reduz a margem convertida em reais.'
+        },
+        sparkline: [30, 33, 35, 34, 38, 42, 41, 45, 48, 47, 51, 55]
+      },
+      {
+        id: 'wege3',
+        ticker: 'WEGE3',
+        name: 'WEG',
+        sectorId: 'industria',
+        profile: 'Qualidade & Crescimento Global',
+        volatility: 'Baixa / Moderada',
+        perf12m: '+24,0%',
+        tagline: 'Multinacional brasileira referência mundial em motores elétricos, transformadores e automação industrial.',
+        engine: 'Vende equipamentos eletroeletrônicos industriais, soluções de geração e transmissão de energia em mais de 135 países.',
+        tailwind: 'Demanda global explosiva por transformadores para redes elétricas, data centers de IA e transição energética.',
+        risk: 'Valuation sempre exigente — qualquer desaceleração trimestral no crescimento pode gerar correção no preço da ação.',
+        metrics: {
+          pl: { label: 'P/L (Preço/Lucro)', value: '31,5x', pct: 84, hint: 'Múltiplo premium histórico pela consistência de crescimento.' },
+          second: { label: 'EV/EBITDA', value: '22,4x', pct: 82, hint: 'Reflete qualidade rara de execução e baixo endividamento.' },
+          roe: { label: 'ROE (Rentabilidade)', value: '32,8%', pct: 96, hint: 'Um dos maiores retornos sobre capital da Bolsa inteira.' },
+          dy: { label: 'Dividend Yield (12m)', value: '1,6%', pct: 20, hint: 'Reinveste lucros com retorno altíssimo.' }
+        },
+        macro: {
+          selicHigh: 'Neutro: empresa com caixa líquido e operações espalhadas pelo mundo.',
+          selicLow: 'Positivo: melhora o apetite industrial no Brasil.',
+          usdHigh: 'Positivo: mais de metade da receita vem de fora do Brasil.',
+          usdLow: 'Leve Pressão: reduz o efeito cambial favorável na conversão do balanço.'
+        },
+        sparkline: [42, 44, 43, 46, 48, 49, 48, 51, 53, 52, 54, 56]
+      },
+      {
+        id: 'rail3',
+        ticker: 'RAIL3',
+        name: 'Rumo',
+        sectorId: 'industria',
+        profile: 'Infraestrutura & Agro',
+        volatility: 'Moderada',
+        perf12m: '+8,5%',
+        tagline: 'Maior operadora ferroviária independente do Brasil, escoando a safra agrícola até o Porto de Santos.',
+        engine: 'Transporta milhões de toneladas de soja, milho, açúcar e fertilizantes por trilhos ligando o Centro-Oeste aos portos.',
+        tailwind: 'Crescimento estrutural da produção agrícola brasileira e expansão da malha ferroviária em Mato Grosso.',
+        risk: 'Quebras climáticas de safra reduzindo volume transportado ou juros altos encarecendo o custo dos investimentos.',
+        metrics: {
+          pl: { label: 'P/L (Preço/Lucro)', value: '19,4x', pct: 70, hint: 'Incorpora o crescimento de capacidade dos novos trechos.' },
+          second: { label: 'EV/EBITDA', value: '7,8x', pct: 55, hint: 'Geração de caixa operacional crescente.' },
+          roe: { label: 'ROE (Rentabilidade)', value: '11,2%', pct: 50, hint: 'Em evolução com ganho de eficiência logística.' },
+          dy: { label: 'Dividend Yield (12m)', value: '1,4%', pct: 18, hint: 'Foco total em expansão de ferrovias.' }
+        },
+        macro: {
+          selicHigh: 'Pressão: setor intensivo em capital sente o peso dos juros nas dívidas de longo prazo.',
+          selicLow: 'Muito Positivo: reduz despesa financeira e destrava valor dos projetos.',
+          usdHigh: 'Positivo indireto: incentiva exportações agrícolas brasileiras.',
+          usdLow: 'Neutro: tarifas são contratadas em reais.'
+        },
+        sparkline: [38, 37, 39, 40, 38, 39, 41, 40, 42, 41, 42, 43]
+      },
+
+      // CONSUMO & VAREJO
+      {
+        id: 'meli34',
+        ticker: 'MELI34',
+        name: 'Mercado Livre (BDR)',
+        sectorId: 'consumo',
+        profile: 'Líder Digital & Fintech',
+        volatility: 'Alta',
+        perf12m: '+31,2%',
+        tagline: 'O ecossistema dominante de e-commerce e pagamentos digitais da América Latina.',
+        engine: 'Combina marketplace com logística ultrarrápida e o banco digital Mercado Pago (crédito, maquininhas e conta digital).',
+        tailwind: 'Ganho contínuo de participação de mercado no varejo brasileiro e expansão altamente lucrativa da frente financeira.',
+        risk: 'Aumento de inadimplência na carteira de crédito ao consumidor ou competição agressiva de players asiáticos.',
+        metrics: {
+          pl: { label: 'P/L (Preço/Lucro)', value: '38,2x', pct: 90, hint: 'Múltiplo de empresa de tecnologia em forte expansão de lucro.' },
+          second: { label: 'EV/EBITDA', value: '21,0x', pct: 80, hint: 'Reflete crescimento acelerado de receita e margem.' },
+          roe: { label: 'ROE (Rentabilidade)', value: '38,5%', pct: 98, hint: 'Altíssima alavancagem operacional do ecossistema.' },
+          dy: { label: 'Dividend Yield (12m)', value: '0,0%', pct: 4, hint: '100% do caixa é reinvestido em logística e tecnologia.' }
+        },
+        macro: {
+          selicHigh: 'Misto: encarece o crédito ao consumidor, mas o Mercado Livre ganha share de rivais mais frágeis.',
+          selicLow: 'Muito Positivo: impulsiona consumo online e expansão saudável do crédito.',
+          usdHigh: 'Positivo p/ BDR: o ativo original é cotado em dólar na Nasdaq.',
+          usdLow: 'Leve Pressão no BDR: conversão cambial reduz parte da alta em reais.'
+        },
+        sparkline: [40, 43, 45, 44, 48, 51, 50, 54, 56, 55, 58, 61]
+      },
+      {
+        id: 'mglu3',
+        ticker: 'MGLU3',
+        name: 'Magazine Luiza',
+        sectorId: 'consumo',
+        profile: 'Termômetro de Juros',
+        volatility: 'Muito Alta',
+        perf12m: '-14,6%',
+        tagline: 'Uma das maiores varejistas multicanal do Brasil e o papel mais sensível à curva de juros da B3.',
+        engine: 'Vende eletrodomésticos, eletrônicos e bens duráveis em lojas físicas e marketplace, além de serviços financeiros e logística.',
+        tailwind: 'Foco em rentabilidade, redução de estoques e forte potencial de valorização caso o ciclo de queda de juros ganhe tração.',
+        risk: 'Juros altos por mais tempo corroendo o lucro líquido e desacelerando a venda de bens parcelados.',
+        metrics: {
+          pl: { label: 'P/L (Preço/Lucro)', value: '24,5x', pct: 76, hint: 'Lucro ainda em fase de reconstrução de margens.' },
+          second: { label: 'EV/EBITDA', value: '6,8x', pct: 48, hint: 'Operação gera caixa, mas despesa financeira pesa.' },
+          roe: { label: 'ROE (Rentabilidade)', value: '4,8%', pct: 25, hint: 'Pressionado pelo custo da dívida no ambiente de Selic alta.' },
+          dy: { label: 'Dividend Yield (12m)', value: '0,0%', pct: 4, hint: 'Prioridade total em fortalecer o balanço.' }
+        },
+        macro: {
+          selicHigh: 'Muito Negativo: encarece o parcelamento do cliente e a dívida da companhia.',
+          selicLow: 'Explosivamente Positivo: é um dos papéis que mais sobe quando os juros caem.',
+          usdHigh: 'Pressão: encarece componentes eletrônicos importados.',
+          usdLow: 'Positivo: ajuda a controlar preços e inflação para o consumidor.'
+        },
+        sparkline: [55, 50, 52, 46, 44, 47, 41, 38, 40, 36, 39, 42]
+      },
+      {
+        id: 'abev3',
+        ticker: 'ABEV3',
+        name: 'Ambev',
+        sectorId: 'consumo',
+        profile: 'Defensiva & Caixa Limpo',
+        volatility: 'Baixa / Moderada',
+        perf12m: '+5,8%',
+        tagline: 'Líder absoluta em cervejas e bebidas na América Latina, com marcas icônicas e balanço sem dívida líquida.',
+        engine: 'Produz e distribui cervejas (Brahma, Spaten, Corona, Stella) e refrigerantes em escala continental com rede logística própria.',
+        tailwind: 'Premiumização do portfólio (cervejas puro malte e zero álcool) e custo de insumos (cevada e alumínio) mais comportados.',
+        risk: 'Crescimento moderado de volumes no Brasil e maior carga tributária sobre bebidas.',
+        metrics: {
+          pl: { label: 'P/L (Preço/Lucro)', value: '13,8x', pct: 62, hint: 'Abaixo da sua média histórica de mais de 18x.' },
+          second: { label: 'EV/EBITDA', value: '7,9x', pct: 55, hint: 'Empresa com caixa líquido abundante.' },
+          roe: { label: 'ROE (Rentabilidade)', value: '16,9%', pct: 72, hint: 'Geração de caixa sólida e recorrente.' },
+          dy: { label: 'Dividend Yield (12m)', value: '6,1%', pct: 58, hint: 'Costuma pagar dividendos/JCP relevantes no fim do ano.' }
+        },
+        macro: {
+          selicHigh: 'Positivo/Neutro: tem muito dinheiro em caixa rendendo a taxa Selic.',
+          selicLow: 'Positivo: aumenta a renda disponível do consumidor nos bares e mercados.',
+          usdHigh: 'Pressão: parte dos insumos (alumínio, malte) é atrelada ao dólar.',
+          usdLow: 'Positivo: melhora a margem bruta reduzindo custo de embalagem.'
+        },
+        sparkline: [36, 37, 36, 38, 37, 38, 39, 38, 39, 40, 39, 40]
+      },
+
+      // SAÚDE & TECH
+      {
+        id: 'rdor3',
+        ticker: 'RDOR3',
+        name: 'Rede D’Or',
+        sectorId: 'saude_tech',
+        profile: 'Líder Hospitalar & Seguros',
+        volatility: 'Moderada',
+        perf12m: '+17,9%',
+        tagline: 'Maior rede independente de hospitais privados do Brasil, integrada à seguradora SulAmérica.',
+        engine: 'Opera dezenas de hospitais de alta complexidade, clínicas oncológicas e planos de saúde em todo o território nacional.',
+        tailwind: 'Envelhecimento da população brasileira, sinergias entre hospitais e SulAmérica e melhora na sinistralidade.',
+        risk: 'Prazos longos de recebimento das operadoras de saúde e custo elevado para construir e maturar novos leitos.',
+        metrics: {
+          pl: { label: 'P/L (Preço/Lucro)', value: '21,2x', pct: 74, hint: 'Reflete posição dominante e crescimento orgânico de leitos.' },
+          second: { label: 'EV/EBITDA', value: '10,8x', pct: 64, hint: 'Margens operacionais sólidas na operação hospitalar.' },
+          roe: { label: 'ROE (Rentabilidade)', value: '14,6%', pct: 64, hint: 'Em expansão após integração com a SulAmérica.' },
+          dy: { label: 'Dividend Yield (12m)', value: '2,1%', pct: 22, hint: 'Reinveste na abertura de novos hospitais.' }
+        },
+        macro: {
+          selicHigh: 'Leve Pressão: encarece o carregamento da dívida usada na expansão.',
+          selicLow: 'Positivo: alivia despesas financeiras e favorece o emprego formal (planos de saúde).',
+          usdHigh: 'Leve Pressão: medicamentos e equipamentos hospitalares importados ficam mais caros.',
+          usdLow: 'Positivo: alivia inflação médica e custo de insumos.'
+        },
+        sparkline: [38, 40, 39, 41, 43, 42, 44, 46, 45, 47, 48, 50]
+      },
+      {
+        id: 'tots3',
+        ticker: 'TOTS3',
+        name: 'TOTVS',
+        sectorId: 'saude_tech',
+        profile: 'Software & Receita Recorrente',
+        volatility: 'Baixa / Moderada',
+        perf12m: '+22,1%',
+        tagline: 'Líder absoluta em software de gestão empresarial (ERP) no Brasil, presente na rotina de milhares de empresas.',
+        engine: 'Cobra assinaturas recorrentes (SaaS) de software de gestão, além de soluções de fintech (RD Station e Techfin) para clientes.',
+        tailwind: 'Altíssima fidelidade dos clientes (taxa de renovação acima de 98%) e repasse natural da inflação nos contratos.',
+        risk: 'Desaceleração na contratação de novos módulos por pequenas e médias empresas em períodos de aperto econômico.',
+        metrics: {
+          pl: { label: 'P/L (Preço/Lucro)', value: '25,8x', pct: 78, hint: 'Múltiplo de empresa de software com receita recorrente.' },
+          second: { label: 'EV/EBITDA', value: '15,4x', pct: 72, hint: 'Alta previsibilidade de fluxo de caixa.' },
+          roe: { label: 'ROE (Rentabilidade)', value: '16,2%', pct: 70, hint: 'Modelo leve em ativos físicos com margens saudáveis.' },
+          dy: { label: 'Dividend Yield (12m)', value: '2,4%', pct: 25, hint: 'Combina dividendos regulares com aquisições estratégicas.' }
+        },
+        macro: {
+          selicHigh: 'Neutro: baixo endividamento e receita contratada mensalmente.',
+          selicLow: 'Positivo: estimula empresas clientes a investirem mais em digitalização.',
+          usdHigh: 'Neutro: operação majoritariamente no Brasil.',
+          usdLow: 'Neutro: impacto cambial reduzido.'
+        },
+        sparkline: [36, 38, 39, 38, 40, 42, 43, 44, 43, 45, 47, 49]
+      }
+    ];
+
+    // =========================================================================
+    // APPLICATION STATE
+    // =========================================================================
+    let state = {
+      view: 'arena', // 'arena' | 'sector' | 'seat'
+      selectedSectorId: null,
+      selectedCompanyId: null,
+      compareList: [], // up to 2 company IDs
+      macro: { selic: 'high', usd: 'high' },
+      presentationMode: false,
+      tourActive: false,
+      tourTimer: null
+    };
+
+    // =========================================================================
+    // SVG GEOMETRY HELPERS FOR THE 6-SECTOR STADIUM ARENA
+    // =========================================================================
+    function polarToCartesian(cx, cy, r, angleInDegrees) {
+      const rad = ((angleInDegrees - 90) * Math.PI) / 180.0;
+      return {
+        x: cx + r * Math.cos(rad),
+        y: cy + r * Math.sin(rad)
+      };
+    }
+
+    function createWedgePath(cx, cy, innerR, outerR, startAngle, endAngle) {
+      const p1 = polarToCartesian(cx, cy, outerR, startAngle);
+      const p2 = polarToCartesian(cx, cy, outerR, endAngle);
+      const p3 = polarToCartesian(cx, cy, innerR, endAngle);
+      const p4 = polarToCartesian(cx, cy, innerR, startAngle);
+      const largeArc = endAngle - startAngle <= 180 ? '0' : '1';
+
+      return [
+        `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
+        `A ${outerR} ${outerR} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
+        `L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)}`,
+        `A ${innerR} ${innerR} 0 ${largeArc} 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)}`,
+        'Z'
+      ].join(' ');
+    }
+
+    function renderArenaSvg(targetSvgId = 'arenaSvg', isMini = false, highlightSectorId = null) {
+      const wedgesGroup = isMini
+        ? document.getElementById(targetSvgId)
+        : document.getElementById('arenaWedges');
+      if (!wedgesGroup) return;
+
+      wedgesGroup.innerHTML = '';
+      const total = SECTORS.length;
+      const gap = isMini ? 4 : 3.2;
+      const sliceAngle = 360 / total;
+
+      SECTORS.forEach((sector, idx) => {
+        const start = idx * sliceAngle + gap / 2;
+        const end = (idx + 1) * sliceAngle - gap / 2;
+        const mid = (start + end) / 2;
+
+        // Outer tier (grandstand upper ring) & Inner tier (VIP box ring)
+        const outerPath = createWedgePath(400, 400, 246, 344, start, end);
+        const innerPath = createWedgePath(400, 400, 172, 240, start, end);
+
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        if (!isMini) {
+          g.setAttribute('class', 'sector-wedge');
+          g.addEventListener('mouseenter', () => showArenaTooltip(sector));
+          g.addEventListener('mouseleave', hideArenaTooltip);
+          g.addEventListener('click', () => selectSector(sector.id));
+        }
+
+        const isHighlighted = !isMini || highlightSectorId === sector.id;
+        const baseOpacity = isMini ? (isHighlighted ? '0.95' : '0.2') : '0.84';
+
+        // Upper tier path
+        const pUpper = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        pUpper.setAttribute('d', outerPath);
+        pUpper.setAttribute('fill', sector.color);
+        pUpper.setAttribute('fill-opacity', baseOpacity);
+        pUpper.setAttribute('stroke', 'rgba(255,255,255,0.22)');
+        pUpper.setAttribute('stroke-width', isMini ? '4' : '1.5');
+        g.appendChild(pUpper);
+
+        // Lower tier path
+        const pLower = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        pLower.setAttribute('d', innerPath);
+        pLower.setAttribute('fill', sector.color);
+        pLower.setAttribute('fill-opacity', isMini ? baseOpacity : '0.45');
+        pLower.setAttribute('stroke', 'rgba(255,255,255,0.16)');
+        pLower.setAttribute('stroke-width', isMini ? '4' : '1');
+        g.appendChild(pLower);
+
+        if (!isMini) {
+          // Seat dots inside lower tier to evoke stadium seats
+          const seatCount = sector.count;
+          for (let s = 0; s < seatCount; s++) {
+            const seatAngle = start + ((end - start) * (s + 1)) / (seatCount + 1);
+            const pos = polarToCartesian(400, 400, 206, seatAngle);
+            const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            dot.setAttribute('cx', pos.x.toFixed(1));
+            dot.setAttribute('cy', pos.y.toFixed(1));
+            dot.setAttribute('r', '5.5');
+            dot.setAttribute('fill', '#FFFFFF');
+            dot.setAttribute('fill-opacity', '0.9');
+            g.appendChild(dot);
+          }
+
+          // Sector Label in upper tier
+          const labelPos = polarToCartesian(400, 400, 296, mid);
+          const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          text.setAttribute('x', labelPos.x.toFixed(1));
+          text.setAttribute('y', (labelPos.y - 4).toFixed(1));
+          text.setAttribute('text-anchor', 'middle');
+          text.setAttribute('fill', '#FFFFFF');
+          text.setAttribute('font-family', 'Plus Jakarta Sans, sans-serif');
+          text.setAttribute('font-weight', '700');
+          text.setAttribute('font-size', '14');
+          text.textContent = sector.shortName;
+          g.appendChild(text);
+
+          const subText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          subText.setAttribute('x', labelPos.x.toFixed(1));
+          subText.setAttribute('y', (labelPos.y + 14).toFixed(1));
+          subText.setAttribute('text-anchor', 'middle');
+          subText.setAttribute('fill', 'rgba(255,255,255,0.85)');
+          subText.setAttribute('font-family', 'JetBrains Mono, monospace');
+          subText.setAttribute('font-size', '11');
+          subText.textContent = `${sector.count} cadeiras`;
+          g.appendChild(subText);
+        }
+
+        wedgesGroup.appendChild(g);
+      });
+
+      if (isMini) {
+        const center = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        center.setAttribute('cx', '400');
+        center.setAttribute('cy', '400');
+        center.setAttribute('r', '140');
+        center.setAttribute('fill', '#0B0F19');
+        wedgesGroup.appendChild(center);
+      }
+    }
+
+    function showArenaTooltip(sector) {
+      const tt = document.getElementById('arenaTooltip');
+      const sectorCompanies = COMPANIES.filter(c => c.sectorId === sector.id)
+        .map(c => c.ticker)
+        .join(' · ');
+
+      document.getElementById('ttTitle').textContent = sector.name;
+      document.getElementById('ttTitle').style.color = sector.accentLight;
+      document.getElementById('ttWeight').textContent = sector.weight;
+      document.getElementById('ttDynamic').textContent = sector.dynamic;
+      document.getElementById('ttTopStocks').textContent = sectorCompanies;
+
+      tt.classList.remove('opacity-0');
+      tt.classList.add('opacity-100');
+    }
+
+    function hideArenaTooltip() {
+      const tt = document.getElementById('arenaTooltip');
+      tt.classList.remove('opacity-100');
+      tt.classList.add('opacity-0');
+    }
+
+    function renderSectorLegend() {
+      const container = document.getElementById('sectorLegendList');
+      container.innerHTML = SECTORS.map(s => {
+        const tickers = COMPANIES.filter(c => c.sectorId === s.id).map(c => c.ticker).join(', ');
+        return `
+          <button
+            onclick="selectSector('${s.id}')"
+            class="group text-left p-3.5 rounded-2xl glass-panel hover:border-white/25 flex items-center justify-between gap-3 cursor-pointer"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-3.5 h-3.5 rounded-full shrink-0 shadow-sm" style="background-color: ${s.color}"></span>
+              <div class="truncate">
+                <div class="font-display font-bold text-sm group-hover:text-emerald-400 transition truncate">${s.name}</div>
+                <div class="text-[11px] font-mono text-slate-400 truncate">${tickers}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-[11px] font-mono text-slate-400 hidden sm:inline">${s.weight}</span>
+              <span class="text-slate-400 group-hover:translate-x-0.5 transition">→</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // NAVIGATION CONTROLLERS (LEVEL 1 -> LEVEL 2 -> LEVEL 3)
+    // =========================================================================
+    function updateBreadcrumb() {
+      const nav = document.getElementById('breadcrumb');
+      let html = `
+        <button onclick="goToArena()" class="hover:text-emerald-400 transition cursor-pointer font-semibold ${state.view === 'arena' ? 'text-emerald-400' : ''}">
+          Arena B3
+        </button>
+      `;
+
+      if (state.selectedSectorId) {
+        const sector = SECTORS.find(s => s.id === state.selectedSectorId);
+        html += `
+          <span class="text-slate-600">/</span>
+          <button onclick="selectSector('${sector.id}')" class="hover:text-emerald-400 transition cursor-pointer ${state.view === 'sector' ? 'text-emerald-400 font-semibold' : ''}">
+            ${sector.shortName}
+          </button>
+        `;
+      }
+
+      if (state.view === 'seat' && state.selectedCompanyId) {
+        const comp = COMPANIES.find(c => c.id === state.selectedCompanyId);
+        html += `
+          <span class="text-slate-600">/</span>
+          <span class="text-emerald-400 font-mono font-semibold">${comp.ticker}</span>
+        `;
+      }
+
+      nav.innerHTML = html;
+    }
+
+    function switchSection(viewName) {
+      state.view = viewName;
+      ['viewArena', 'viewSector', 'viewSeat'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      const activeEl = document.getElementById(
+        viewName === 'arena' ? 'viewArena' : viewName === 'sector' ? 'viewSector' : 'viewSeat'
+      );
+      activeEl.classList.remove('hidden');
+      // Re-trigger subtle entrance animation
+      activeEl.classList.remove('animate-view');
+      void activeEl.offsetWidth;
+      activeEl.classList.add('animate-view');
+
+      updateBreadcrumb();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function goToArena() {
+      state.selectedSectorId = null;
+      state.selectedCompanyId = null;
+      switchSection('arena');
+    }
+
+    function selectSector(sectorId) {
+      state.selectedSectorId = sectorId;
+      state.selectedCompanyId = null;
+
+      const sector = SECTORS.find(s => s.id === sectorId);
+      const companies = COMPANIES.filter(c => c.sectorId === sectorId);
+
+      document.getElementById('sectorGlowBg').style.backgroundColor = sector.color;
+      document.getElementById('sectorTitle').textContent = sector.name;
+      document.getElementById('sectorDescription').textContent = sector.description;
+      document.getElementById('sectorMacroHint').textContent = sector.macroHint;
+
+      const weightBadge = document.getElementById('sectorBadgeWeight');
+      weightBadge.textContent = `${sector.weight} · ${companies.length} cadeiras disponíveis`;
+      weightBadge.style.borderColor = `${sector.color}66`;
+      weightBadge.style.color = sector.accentLight;
+      weightBadge.style.backgroundColor = `${sector.color}18`;
+
+      renderArenaSvg('miniRadarSvg', true, sector.id);
+
+      const grid = document.getElementById('seatsGrid');
+      grid.innerHTML = companies.map(c => {
+        const isCompared = state.compareList.includes(c.id);
+        const isPositive = c.perf12m.startsWith('+');
+        return `
+          <div
+            onclick="selectSeat('${c.id}')"
+            class="seat-card rounded-2xl glass-panel p-5 flex flex-col justify-between gap-4 cursor-pointer border hover:border-white/30 relative overflow-hidden group"
+          >
+            <div class="absolute top-0 left-0 right-0 h-1 opacity-80" style="background-color: ${sector.color}"></div>
+
+            <div class="space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="font-mono text-base font-bold px-2.5 py-1 rounded-lg bg-white/10 inline-block">${c.ticker}</span>
+                  <h4 class="font-display font-bold text-lg mt-2 group-hover:text-emerald-400 transition">${c.name}</h4>
+                </div>
+                <!-- Stadium Seat Icon -->
+                <div class="w-9 h-9 rounded-xl flex items-center justify-center border border-white/10" style="background-color: ${sector.color}20; color: ${sector.accentLight}">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M6 10V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v4" />
+                    <path d="M4 10h16v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5Z" />
+                    <path d="M6 17v3M18 17v3" />
+                  </svg>
+                </div>
+              </div>
+
+              <div class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-white/5 border border-white/10 text-slate-300">
+                ${c.profile}
+              </div>
+
+              <p class="text-xs text-slate-400 line-clamp-2 leading-relaxed">${c.tagline}</p>
+            </div>
+
+            <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+              <div class="text-[11px]">
+                <span class="text-slate-400">12m:</span>
+                <span class="font-mono font-bold ${isPositive ? 'text-emerald-400' : 'text-rose-400'}">${c.perf12m}</span>
+              </div>
+
+              <div class="flex items-center gap-1.5">
+                <button
+                  onclick="event.stopPropagation(); toggleCompare('${c.id}')"
+                  class="px-2 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                    isCompared
+                      ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
+                      : 'border-white/10 text-slate-400 hover:text-white hover:border-white/30'
+                  }"
+                >
+                  ${isCompared ? '✓ Comparando' : '+ Comparar'}
+                </button>
+                <span class="text-xs font-semibold text-emerald-400 group-hover:translate-x-0.5 transition">Sentar →</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      switchSection('sector');
+    }
+
+    function selectSeat(companyId) {
+      const comp = COMPANIES.find(c => c.id === companyId);
+      if (!comp) return;
+      const sector = SECTORS.find(s => s.id === comp.sectorId);
+
+      state.selectedSectorId = sector.id;
+      state.selectedCompanyId = comp.id;
+
+      // Header styling
+      document.getElementById('seatAccentStripe').style.backgroundColor = sector.color;
+      document.getElementById('backToSectorBtn').onclick = () => selectSector(sector.id);
+      document.getElementById('backToSectorBtn').textContent = `← Voltar para ${sector.shortName}`;
+
+      const badge = document.getElementById('seatProfileBadge');
+      badge.textContent = `${sector.shortName} · ${comp.profile}`;
+      badge.style.backgroundColor = `${sector.color}22`;
+      badge.style.color = sector.accentLight;
+      badge.style.border = `1px solid ${sector.color}55`;
+
+      document.getElementById('seatCompanyName').textContent = comp.name;
+      document.getElementById('seatTicker').textContent = comp.ticker;
+      document.getElementById('seatTagline').textContent = comp.tagline;
+
+      // Narrative cards
+      document.getElementById('seatEngine').textContent = comp.engine;
+      document.getElementById('seatTailwind').textContent = comp.tailwind;
+      document.getElementById('seatRisk').textContent = comp.risk;
+
+      // Visual Thermometers
+      const gaugesEl = document.getElementById('gaugesContainer');
+      const metricList = [comp.metrics.pl, comp.metrics.second, comp.metrics.roe, comp.metrics.dy];
+      gaugesEl.innerHTML = metricList.map(m => `
+        <div class="p-3.5 rounded-2xl bg-slate-900/45 border border-white/10 space-y-2 group" title="${m.hint}">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-medium text-slate-300">${m.label}</span>
+            <span class="font-mono font-bold text-sm" style="color: ${sector.accentLight}">${m.value}</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div class="h-full rounded-full transition-all duration-700" style="width: ${m.pct}%; background-color: ${sector.color}"></div>
+          </div>
+          <p class="text-[11px] text-slate-400 leading-snug">${m.hint}</p>
+        </div>
+      `).join('');
+
+      // Performance & Sparkline
+      const perfBadge = document.getElementById('seatPerfBadge');
+      const isPos = comp.perf12m.startsWith('+');
+      perfBadge.textContent = comp.perf12m;
+      perfBadge.className = `font-mono text-xs font-bold px-2.5 py-1 rounded-full ${
+        isPos ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+      }`;
+      document.getElementById('seatVolatilityLabel').textContent = comp.volatility;
+      renderSparkline(comp.sparkline, isPos ? '#10B981' : '#F43F5E');
+
+      // Update Compare button & Macro simulator
+      updateSeatCompareBtn();
+      renderMacroReaction();
+
+      switchSection('seat');
+    }
+
+    function renderSparkline(points, strokeColor) {
+      const svg = document.getElementById('trajectorySvg');
+      const min = Math.min(...points);
+      const max = Math.max(...points);
+      const range = max - min || 1;
+
+      const width = 360;
+      const height = 100;
+      const padY = 12;
+
+      const coords = points.map((val, i) => {
+        const x = (i / (points.length - 1)) * width;
+        const y = height - padY - ((val - min) / range) * (height - padY * 2);
+        return { x, y };
+      });
+
+      const lineD = coords.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+      const areaD = `${lineD} L ${width} ${height} L 0 ${height} Z`;
+      const last = coords[coords.length - 1];
+
+      svg.innerHTML = `
+        <defs>
+          <linearGradient id="sparkGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.32" />
+            <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0.0" />
+          </linearGradient>
+        </defs>
+        <line x1="0" y1="25" x2="360" y2="25" stroke="rgba(148,163,184,0.1)" stroke-dasharray="4 4" />
+        <line x1="0" y1="60" x2="360" y2="60" stroke="rgba(148,163,184,0.1)" stroke-dasharray="4 4" />
+        <line x1="0" y1="95" x2="360" y2="95" stroke="rgba(148,163,184,0.1)" stroke-dasharray="4 4" />
+        <path d="${areaD}" fill="url(#sparkGrad)" />
+        <path d="${lineD}" fill="none" stroke="${strokeColor}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="5" fill="${strokeColor}" stroke="#0B0F19" stroke-width="2" />
+      `;
+    }
+
+    // =========================================================================
+    // INTERACTIVE MACRO SIMULATOR
+    // =========================================================================
+    function setMacroScenario(axis, value) {
+      state.macro[axis] = value;
+      renderMacroReaction();
+    }
+
+    function renderMacroReaction() {
+      const comp = COMPANIES.find(c => c.id === state.selectedCompanyId);
+      if (!comp) return;
+
+      const activeClass = 'bg-emerald-500 text-slate-950 shadow-sm';
+      const inactiveClass = 'text-slate-400 hover:text-white';
+
+      document.getElementById('selicHighBtn').className = `py-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+        state.macro.selic === 'high' ? activeClass : inactiveClass
+      }`;
+      document.getElementById('selicLowBtn').className = `py-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+        state.macro.selic === 'low' ? activeClass : inactiveClass
+      }`;
+      document.getElementById('usdHighBtn').className = `py-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+        state.macro.usd === 'high' ? activeClass : inactiveClass
+      }`;
+      document.getElementById('usdLowBtn').className = `py-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+        state.macro.usd === 'low' ? activeClass : inactiveClass
+      }`;
+
+      const selicNote = state.macro.selic === 'high' ? comp.macro.selicHigh : comp.macro.selicLow;
+      const usdNote = state.macro.usd === 'high' ? comp.macro.usdHigh : comp.macro.usdLow;
+
+      const box = document.getElementById('macroReactionBox');
+      box.className = 'p-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 transition-all duration-300 flex items-start gap-3';
+
+      document.getElementById('macroReactionTitle').textContent =
+        `Cenário: ${state.macro.selic === 'high' ? 'Selic Alta' : 'Corte de Juros'} + ${state.macro.usd === 'high' ? 'Dólar Forte' : 'Dólar Comportado'}`;
+      document.getElementById('macroReactionText').innerHTML =
+        `<span class="block mb-1"><strong>Juros:</strong> ${selicNote}</span><span><strong>Câmbio:</strong> ${usdNote}</span>`;
+    }
+
+    // =========================================================================
+    // COMPARE FUNCTIONALITY
+    // =========================================================================
+    function toggleCompare(companyId) {
+      const idx = state.compareList.indexOf(companyId);
+      if (idx >= 0) {
+        state.compareList.splice(idx, 1);
+      } else {
+        if (state.compareList.length >= 2) {
+          state.compareList.shift();
+        }
+        state.compareList.push(companyId);
+      }
+      updateCompareBar();
+      if (state.view === 'sector' && state.selectedSectorId) {
+        selectSector(state.selectedSectorId);
+      }
+      if (state.view === 'seat') {
+        updateSeatCompareBtn();
+      }
+    }
+
+    function toggleCompareCurrentSeat() {
+      if (state.selectedCompanyId) {
+        toggleCompare(state.selectedCompanyId);
+      }
+    }
+
+    function updateSeatCompareBtn() {
+      const btn = document.getElementById('seatCompareToggleBtn');
+      const isAdded = state.compareList.includes(state.selectedCompanyId);
+      btn.innerHTML = isAdded
+        ? '<span class="text-amber-400">✓ Na lista de comparação</span>'
+        : '<span>+ Comparar cadeira</span>';
+    }
+
+    function updateCompareBar() {
+      const bar = document.getElementById('compareBar');
+      const slots = document.getElementById('compareSlots');
+      const btn = document.getElementById('openCompareBtn');
+
+      if (state.compareList.length === 0) {
+        bar.classList.add('hidden');
+        bar.classList.remove('flex');
+        return;
+      }
+
+      bar.classList.remove('hidden');
+      bar.classList.add('flex');
+
+      slots.innerHTML = state.compareList
+        .map(id => {
+          const c = COMPANIES.find(x => x.id === id);
+          return `<span class="font-mono font-bold px-2 py-0.5 rounded bg-white/10">${c.ticker}</span>`;
+        })
+        .join('<span class="text-slate-500">vs</span>');
+
+      btn.disabled = state.compareList.length < 2;
+    }
+
+    function clearCompare() {
+      state.compareList = [];
+      updateCompareBar();
+      if (state.view === 'sector' && state.selectedSectorId) {
+        selectSector(state.selectedSectorId);
+      }
+      if (state.view === 'seat') {
+        updateSeatCompareBtn();
+      }
+    }
+
+    function openCompareModal() {
+      if (state.compareList.length < 2) return;
+      const [c1, c2] = state.compareList.map(id => COMPANIES.find(x => x.id === id));
+      const s1 = SECTORS.find(s => s.id === c1.sectorId);
+      const s2 = SECTORS.find(s => s.id === c2.sectorId);
+
+      const content = document.getElementById('compareModalContent');
+      content.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          ${[ { c: c1, s: s1 }, { c: c2, s: s2 } ].map(({ c, s }) => `
+            <div class="rounded-2xl bg-slate-900/50 border border-white/10 p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <span class="font-mono text-sm font-bold px-2.5 py-0.5 rounded bg-white/10">${c.ticker}</span>
+                  <h4 class="font-display text-xl font-bold mt-1.5">${c.name}</h4>
+                  <span class="text-xs" style="color: ${s.accentLight}">${s.name} · ${c.profile}</span>
+                </div>
+                <span class="font-mono text-sm font-bold ${c.perf12m.startsWith('+') ? 'text-emerald-400' : 'text-rose-400'}">${c.perf12m}</span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5 text-xs">
+                <div class="p-3 rounded-xl bg-white/5">
+                  <div class="text-slate-400">${c.metrics.pl.label}</div>
+                  <div class="font-mono font-bold text-base mt-0.5">${c.metrics.pl.value}</div>
+                </div>
+                <div class="p-3 rounded-xl bg-white/5">
+                  <div class="text-slate-400">${c.metrics.second.label}</div>
+                  <div class="font-mono font-bold text-base mt-0.5">${c.metrics.second.value}</div>
+                </div>
+                <div class="p-3 rounded-xl bg-white/5">
+                  <div class="text-slate-400">${c.metrics.roe.label}</div>
+                  <div class="font-mono font-bold text-base mt-0.5">${c.metrics.roe.value}</div>
+                </div>
+                <div class="p-3 rounded-xl bg-white/5">
+                  <div class="text-slate-400">${c.metrics.dy.label}</div>
+                  <div class="font-mono font-bold text-base mt-0.5">${c.metrics.dy.value}</div>
+                </div>
+              </div>
+
+              <div class="space-y-2 text-xs">
+                <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                  <strong class="text-emerald-400">Vento a favor:</strong> ${c.tailwind}
+                </div>
+                <div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20">
+                  <strong class="text-rose-400">Risco no radar:</strong> ${c.risk}
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      document.getElementById('compareModal').classList.remove('hidden');
+    }
+
+    function closeCompareModal() {
+      document.getElementById('compareModal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // SEARCH AUTOCOMPLETE
+    // =========================================================================
+    const searchInput = document.getElementById('searchInput');
+    const searchResults = document.getElementById('searchResults');
+
+    searchInput.addEventListener('input', e => {
+      const q = e.target.value.trim().toLowerCase();
+      if (!q) {
+        searchResults.classList.add('hidden');
+        return;
+      }
+
+      const matches = COMPANIES.filter(
+        c => c.ticker.toLowerCase().includes(q) || c.name.toLowerCase().includes(q) || c.profile.toLowerCase().includes(q)
+      );
+
+      if (matches.length === 0) {
+        searchResults.innerHTML = `<div class="p-3 text-xs text-slate-400">Nenhuma empresa encontrada para "${e.target.value}".</div>`;
+      } else {
+        searchResults.innerHTML = matches
+          .map(c => {
+            const s = SECTORS.find(sec => sec.id === c.sectorId);
+            return `
+              <button
+                onclick="selectSeat('${c.id}'); searchResults.classList.add('hidden'); searchInput.value='';"
+                class="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center justify-between gap-2 border-b border-white/5 last:border-0 cursor-pointer"
+              >
+                <div>
+                  <span class="font-mono text-xs font-bold text-emerald-400">${c.ticker}</span>
+                  <span class="text-xs font-semibold ml-1.5">${c.name}</span>
+                </div>
+                <span class="text-[10px] px-2 py-0.5 rounded-full" style="background-color: ${s.color}25; color: ${s.accentLight}">${s.shortName}</span>
+              </button>
+            `;
+          })
+          .join('');
+      }
+
+      searchResults.classList.remove('hidden');
+    });
+
+    document.addEventListener('click', e => {
+      if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
+        searchResults.classList.add('hidden');
+      }
+    });
+
+    // =========================================================================
+    // GUIDED TOUR (GREAT FOR LINKEDIN SCREEN RECORDING)
+    // =========================================================================
+    function toggleGuidedTour() {
+      if (state.tourActive) {
+        stopGuidedTour();
+        return;
+      }
+
+      state.tourActive = true;
+      document.getElementById('tourBanner').classList.remove('hidden');
+      document.getElementById('tourBtnLabel').textContent = 'Parar Tour';
+
+      const steps = [
+        { label: 'Passo 1 de 3 · Explorando o setor Indústria & Embraer (EMBJ3)', action: () => selectSector('industria') },
+        { label: 'Passo 2 de 3 · Sentando na cadeira da Embraer (EMBJ3)', action: () => selectSeat('embj3') },
+        { label: 'Passo 3 de 3 · Sentando na cadeira do Itaú (ITUB4)', action: () => selectSeat('itub4') },
+        { label: 'Tour concluído · Voltando para a Arena B3', action: () => { goToArena(); stopGuidedTour(); } }
+      ];
+
+      let i = 0;
+      const runStep = () => {
+        if (!state.tourActive || i >= steps.length) return;
+        document.getElementById('tourStepText').textContent = steps[i].label;
+        steps[i].action();
+        i++;
+        if (i < steps.length) {
+          state.tourTimer = setTimeout(runStep, 4200);
+        }
+      };
+
+      runStep();
+    }
+
+    function stopGuidedTour() {
+      state.tourActive = false;
+      clearTimeout(state.tourTimer);
+      document.getElementById('tourBanner').classList.add('hidden');
+      document.getElementById('tourBtnLabel').textContent = 'Tour Guiado';
+    }
+
+    // =========================================================================
+    // THEME, PRESENTATION MODE & SHARE
+    // =========================================================================
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      document.getElementById('sunIcon').classList.toggle('hidden', isDark);
+      document.getElementById('moonIcon').classList.toggle('hidden', !isDark);
+    }
+
+    function togglePresentationMode() {
+      state.presentationMode = !state.presentationMode;
+      document.body.classList.toggle('presentation-mode', state.presentationMode);
+      document.getElementById('presentationLabel').textContent = state.presentationMode
+        ? 'Sair Apresentação'
+        : 'Modo Apresentação';
+    }
+
+    function copyShareLink() {
+      const url = window.location.href;
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(url).catch(() => {});
+      }
+      const toast = document.getElementById('toast');
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+      }, 2400);
+    }
+
+    // =========================================================================
+    // INITIALIZATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderArenaSvg('arenaSvg', false);
+      renderSectorLegend();
+      updateBreadcrumb();
+    });
+  </script>
+</body>
+</html>
